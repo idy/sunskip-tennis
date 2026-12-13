@@ -68,7 +68,7 @@ struct Vertex {
 pub struct Builder {
     vertices: Vec<Vertex>,
     indices: Vec<u16>,
-    lookup: HashMap<[u32; 4], u16>,
+    lookup: HashMap<[u32; 5], u16>,
 }
 
 impl Builder {
@@ -77,17 +77,26 @@ impl Builder {
     }
 
     fn vertex(&mut self, position: V, hex: u32) -> u16 {
+        self.texel(position, hex, [0; 2])
+    }
+
+    fn texel(&mut self, position: V, hex: u32, uv: [u16; 2]) -> u16 {
         let [px, py, pz] = position.map(f32::to_bits);
-        *self.lookup.entry([px, py, pz, hex]).or_insert_with(|| {
-            let index = u16::try_from(self.vertices.len()).expect("16-bit mesh capacity exceeded");
-            let [_, red, green, blue] = hex.to_be_bytes();
-            self.vertices.push(Vertex {
-                position,
-                tint: [red, green, blue, 255],
-                uv: [0; 2],
-            });
-            index
-        })
+        let address = (uv[0] as u32) << 16 | uv[1] as u32;
+        *self
+            .lookup
+            .entry([px, py, pz, hex, address])
+            .or_insert_with(|| {
+                let index =
+                    u16::try_from(self.vertices.len()).expect("16-bit mesh capacity exceeded");
+                let [_, red, green, blue] = hex.to_be_bytes();
+                self.vertices.push(Vertex {
+                    position,
+                    tint: [red, green, blue, 255],
+                    uv,
+                });
+                index
+            })
     }
 
     fn face(&mut self, points: &[V], hex: u32) {
@@ -119,11 +128,11 @@ impl Builder {
         self.indices.extend_from_slice(&[a, b, c, a, c, d]);
     }
 
-    pub fn project_face(&mut self) {
-        for vertex in &mut self.vertices {
-            let [across, height, _] = vertex.position;
-            vertex.uv = [0.5 + across, 0.5 - height].map(|value| (value * 65535.).round() as u16);
-        }
+    pub fn surface(&mut self, corners: [(V, u32, [f32; 2]); 4]) {
+        let [a, b, c, d] = corners.map(|(pos, color, uv)| {
+            self.texel(pos, color, uv.map(|v| (v * 65535.).round() as u16))
+        });
+        self.indices.extend_from_slice(&[a, b, c, a, c, d]);
     }
 
     pub fn block(&mut self, center: V, size: V, hex: u32) {
@@ -271,14 +280,14 @@ pub fn counts() -> (i32, i32) {
     COUNTS.get()
 }
 
-pub struct MeshShader {
+struct Program {
     program: u32,
     mvp: i32,
     diffuse: i32,
 }
 
-impl MeshShader {
-    pub fn new() -> Self {
+impl Program {
+    fn new(fragment: Option<&str>) -> Self {
         use rl::rlGlVersion::*;
         unsafe {
             let api = rl::rlGetVersion();
@@ -294,7 +303,12 @@ impl MeshShader {
                 include_str!("project.vert")
             ))
             .unwrap();
-            let id = rl::rlLoadShaderProgram(vertex.as_ptr(), ptr::null());
+            let fragment = fragment
+                .map(|code| std::ffi::CString::new(format!("#version {version}\n{code}")).unwrap());
+            let id = rl::rlLoadShaderProgram(
+                vertex.as_ptr(),
+                fragment.as_ref().map_or(ptr::null(), |code| code.as_ptr()),
+            );
             let program = if id == 0 || id == rl::rlGetShaderIdDefault() {
                 eprintln!("Using fallback projection shader");
                 rl::rlGetShaderIdDefault()
@@ -311,14 +325,9 @@ impl MeshShader {
         }
     }
 
-    pub fn begin(&self, camera: rl::Camera3D, near: f64) {
-        COUNTS.set((0, 0));
+    fn bind(&self) {
         MVP_LOCATION.set(self.mvp);
         unsafe {
-            rl::rlSetClipPlanes(near, 192.);
-            rl::BeginMode3D(camera);
-            rl::rlDisableBackfaceCulling();
-            rl::rlDisableColorBlend();
             rl::rlEnableShader(self.program);
             rl::rlActiveTextureSlot(0);
             rl::rlEnableTexture(rl::rlGetTextureIdDefault());
@@ -333,13 +342,67 @@ impl MeshShader {
     }
 }
 
-impl Drop for MeshShader {
+impl Drop for Program {
     fn drop(&mut self) {
         unsafe {
             if self.program != rl::rlGetShaderIdDefault() {
                 rl::rlUnloadShaderProgram(self.program);
             }
         }
+    }
+}
+
+pub struct MeshShader {
+    scene: Program,
+    face: Program,
+    landmarks: i32,
+    emotion: i32,
+}
+
+impl MeshShader {
+    pub fn new() -> Self {
+        let scene = Program::new(None);
+        let face = Program::new(Some(include_str!("expression.frag")));
+        let (landmarks, emotion) = unsafe {
+            (
+                rl::rlGetLocationUniform(face.program, c"landmarks".as_ptr()),
+                rl::rlGetLocationUniform(face.program, c"pose".as_ptr()),
+            )
+        };
+        Self {
+            scene,
+            face,
+            landmarks,
+            emotion,
+        }
+    }
+    pub fn begin(&self, camera: rl::Camera3D, near: f64) {
+        COUNTS.set((0, 0));
+        unsafe {
+            rl::rlSetClipPlanes(near, 192.);
+            rl::BeginMode3D(camera);
+            rl::rlDisableBackfaceCulling();
+            rl::rlDisableColorBlend();
+        }
+        self.scene.bind();
+    }
+    pub fn expression(&self, landmarks: [f32; 4], pose: [f32; 4]) {
+        self.face.bind();
+        for (slot, uniform) in [(self.landmarks, landmarks), (self.emotion, pose)] {
+            if slot >= 0 {
+                unsafe {
+                    rl::rlSetUniform(
+                        slot,
+                        uniform.as_ptr().cast(),
+                        rl::rlShaderUniformDataType::RL_SHADER_UNIFORM_VEC4 as i32,
+                        1,
+                    );
+                }
+            }
+        }
+    }
+    pub fn restore(&self) {
+        self.scene.bind();
     }
 }
 

@@ -31,28 +31,28 @@ struct Kit {
 
 const KITS: [Kit; 4] = [
     Kit {
-        skin: 0xffc18c,
+        skin: 0xffdcc4,
         jersey: 0x00baa9,
         shorts: 0x114968,
         accent: 0xffdc32,
         skirt: Some(WHITE),
     },
     Kit {
-        skin: 0xffd1ad,
+        skin: 0xffe0c8,
         jersey: 0xff4085,
         shorts: 0x931b5c,
         accent: 0xffbc49,
         skirt: Some(0xff498e),
     },
     Kit {
-        skin: 0xc88258,
+        skin: 0xf39f70,
         jersey: 0x8146ea,
         shorts: 0x311d68,
         accent: 0xffce2a,
         skirt: None,
     },
     Kit {
-        skin: 0xffd1ad,
+        skin: 0xffe0c8,
         jersey: 0xacf12e,
         shorts: 0x142f62,
         accent: 0x03c9e2,
@@ -109,7 +109,7 @@ fn shape(
         }
         let column = |index: usize| {
             let (sine, cosine) = (index as f32 * TAU / count as f32).sin_cos();
-            let light = 0.896 + 0.088 * cosine - 0.125 * sine;
+            let light = 0.944 + 0.052 * cosine - 0.082 * sine;
             let [_, red, green, blue] = color.to_be_bytes();
             let tint = u32::from_be_bytes([
                 0,
@@ -479,10 +479,15 @@ fn forearm(kit: &Kit) -> Model {
         Some(kit.skin),
         |point| point,
     );
+    let palm = if kit.skin == KITS[2].skin {
+        0xffb481
+    } else {
+        0xffe4cf
+    };
     mesh.ball(
         [GRIP - 0.007, 0.0, -0.006],
         [0.091, 0.084, 0.074],
-        kit.skin,
+        palm,
         8,
         4,
     );
@@ -490,7 +495,7 @@ fn forearm(kit: &Kit) -> Model {
         mesh.ball(
             [GRIP + 0.034, offset, 0.027],
             [0.054, size, 0.045],
-            kit.skin,
+            palm,
             6,
             3,
         );
@@ -498,7 +503,7 @@ fn forearm(kit: &Kit) -> Model {
     mesh.ball(
         [GRIP - 0.016, 0.035, 0.049],
         [0.062, 0.042, 0.045],
-        kit.skin,
+        palm,
         6,
         3,
     );
@@ -865,11 +870,18 @@ impl Actor {
         }
     }
 
-    pub fn draw(&self, at: V, yaw: f32, pose: Pose) {
-        self.draw_with_contact(at, yaw, pose, None);
+    pub fn draw(&self, at: V, yaw: f32, pose: Pose, shader: &crate::mesh::MeshShader) {
+        self.draw_with_contact(at, yaw, pose, None, shader);
     }
 
-    pub fn draw_with_contact(&self, at: V, yaw: f32, pose: Pose, contact: Option<V>) {
+    pub fn draw_with_contact(
+        &self,
+        at: V,
+        yaw: f32,
+        pose: Pose,
+        contact: Option<V>,
+        shader: &crate::mesh::MeshShader,
+    ) {
         let motion = Motion::sample(pose, self.id);
         let Motion {
             hand,
@@ -984,7 +996,7 @@ impl Actor {
         let mood = if drive > 0.36 { 2.0 } else { cheer - droop };
         let neck = joint([0.0, 0.559 - 0.046 * droop - 0.042 * drive, 0.01]);
         let center = add(neck, rotate([0.0, 0.391, 0.016], blend(spine, nod, 0.56)));
-        self.head.draw(center, nod, mood, pose.time);
+        self.head.draw(center, nod, mood, pose.time, shader);
         let (mut swing_arm, mut wrist, free_arm) = motion.stroke();
         let mut stretch = 1.0;
         if let Some(ball) = contact.filter(|_| lock > 0.0) {

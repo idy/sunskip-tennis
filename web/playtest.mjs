@@ -147,7 +147,8 @@ async function checkHandheldShader(browser) {
   const page = await browser.newPage();
   try {
     const vertex = await readFile("src/project.vert", "utf8");
-    const pixel = await page.evaluate(source => {
+    const fragment = await readFile("src/expression.frag", "utf8");
+    const pixel = await page.evaluate(({ vertex, fragment }) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 4;
       const gl = canvas.getContext("webgl2", { depth: true, antialias: false });
@@ -159,21 +160,15 @@ async function checkHandheldShader(browser) {
         if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
         gl.attachShader(program, shader);
       }
-      attach(gl.VERTEX_SHADER, source);
-      attach(gl.FRAGMENT_SHADER, `
-        precision mediump float;
-        in vec2 fragTexCoord;
-        in vec4 fragColor;
-        uniform sampler2D texture0;
-        uniform vec4 colDiffuse;
-        out vec4 finalColor;
-        void main() { finalColor = texture(texture0, fragTexCoord) * colDiffuse * fragColor; }`);
+      attach(gl.VERTEX_SHADER, vertex);
+      attach(gl.FRAGMENT_SHADER, fragment);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4).fill(255));
       gl.uniform4f(gl.getUniformLocation(program, "colDiffuse"), 1, 1, 1, 1);
+      gl.uniform4f(gl.getUniformLocation(program, "landmarks"), 195, 242.5, 49.5, 294);
       gl.uniformMatrix4fv(gl.getUniformLocation(program, "mvp"), false,
         [1,0,0,0, 0,1,0,0, 0,0,-1.000025,-1, 0,0,-0.10000125,0]);
       gl.enable(gl.DEPTH_TEST);
@@ -192,7 +187,7 @@ async function checkHandheldShader(browser) {
       const data = new Uint8Array(4);
       gl.readPixels(2, 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
       return Array.from(data);
-    }, vertex);
+    }, { vertex, fragment });
     assert.deepEqual(pixel, [255, 255, 255, 255], "The front fabric should occlude the darker inner layer");
     console.log("GLSL ES 3.00 shader passed the depth overlap check");
   } finally {

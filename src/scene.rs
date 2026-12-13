@@ -162,7 +162,7 @@ impl Scene {
                 },
             };
             let contact = (fx.last == side && fx.age < 0.16).then_some(fx.contact);
-            self.actors[player_id].draw_with_contact(origin, look, pose, contact);
+            self.actors[player_id].draw_with_contact(origin, look, pose, contact, &self.shader);
             if !cut && (player.dash > 0. || player.energy >= 0.999) {
                 self.circle
                     .draw([player.x, 0.05, player.z], ZERO, [0.84, 1., 0.60]);
@@ -317,7 +317,7 @@ impl Scene {
                 sad: if result && !won { 1.0 } else { 0. },
                 ..Default::default()
             };
-            self.actors[show].draw(at, -10. + (tour.time * 1.43).sin() * 6., pose);
+            self.actors[show].draw(at, -10. + (tour.time * 1.43).sin() * 6., pose, &self.shader);
         }
         mesh::end();
         unsafe {

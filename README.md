@@ -17,6 +17,8 @@ Use Rust 1.88+ with Cargo, Clang, CMake, pkg-config, Python 3.11+ (`PYTHON` over
 
 `src/main.rs` runs the game. `gizlet.toml` describes the Store listing and packages.
 
+The four character turnarounds in `art/heads` map to the front and rear surfaces of the animated head meshes in `src/heads.rs`. The shared facial shader in `src/expression.frag` handles blinking, reactions to a shot and the result of a point. The handheld and web builds include only the optimized atlases in `assets/heads`.
+
 ## GitHub Actions and Store releases
 
 [Gizlet CI and hosted builds](https://github.com/idy/sunskip-tennis/actions/workflows/hosted-ci.yml) builds the ARM64 handheld and WebAssembly packages and runs the Rust and browser tests. Pull requests and manual runs produce artifacts for inspection. Pushes to `main` also send the tested packages to `gizlet.io/idy/sunskip-tennis` through the shared Gizlet hosted build workflow. GitHub supplies a short-lived OIDC identity to the upload job. The Store binds this repository to the existing game through the [publish console](https://gizlet.io/publish).
