@@ -30,6 +30,25 @@ impl Drop for Target {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HomeFrame {
+    hero: usize,
+    blink: bool,
+    width: i32,
+    height: i32,
+}
+
+impl HomeFrame {
+    pub fn new(tour: &Tour, width: i32, height: i32) -> Self {
+        Self {
+            hero: tour.hero,
+            blink: (tour.elapsed + 0.75).rem_euclid(3.69) < 0.116,
+            width,
+            height,
+        }
+    }
+}
+
 pub struct Scene {
     arena: Arena,
     actors: [Actor; 4],
@@ -37,6 +56,7 @@ pub struct Scene {
     circle: Model,
     ball: Model,
     target: Option<Target>,
+    cached_home: Option<HomeFrame>,
     lite: bool,
     simple: bool,
 }
@@ -70,10 +90,6 @@ fn camera(position: V, target: V, fovy: f32) -> rl::Camera3D {
 }
 
 impl Scene {
-    #[cfg(not(target_os = "emscripten"))]
-    pub fn texture(&self) -> rl::Texture2D {
-        self.target.as_ref().unwrap().0.texture
-    }
     pub fn new(lite: bool, simple: bool) -> Self {
         let mut ball = Builder::new();
         ball.ball(ZERO, [0.16; 3], 0xebff19, 16, 9);
@@ -99,12 +115,13 @@ impl Scene {
             shadow: ground(0., 0x117592),
             circle: ground(0.87, 0xffff80),
             target: None,
+            cached_home: None,
             lite,
             simple,
         }
     }
 
-    fn draw_match(&self, tour: &Tour) {
+    fn draw_match(&self, tour: &Tour, blink: bool) {
         let game = &tour.game;
         let fx = &tour.fx;
         let cut = tour.cut().is_some();
@@ -143,6 +160,7 @@ impl Scene {
             let speed = player.vx.hypot(player.vz);
             let pose = Pose {
                 time: tour.time,
+                blink,
                 run: (speed / 6.3).min(1.),
                 charge: player.charge,
                 swing: fx.swings[side],
@@ -189,6 +207,10 @@ impl Scene {
         };
         let in_match = matches!(tour.screen, Screen::Match | Screen::Pause);
         let close_up = tour.cut();
+        let home =
+            (self.lite && tour.screen == Screen::Home).then(|| HomeFrame::new(tour, width, height));
+        let scene_time = if home.is_some() { 1.91 } else { tour.time };
+        let blink = home.map_or_else(|| tour.time.rem_euclid(3.69) < 0.116, |frame| frame.blink);
         let camera = if let Some(progress) = close_up {
             let player = tour.game.players[0];
             let sign = tour.fx.hands[0];
@@ -226,7 +248,7 @@ impl Scene {
                 framing_fov(40., 1.26) - shake * 1.6,
             )
         } else {
-            let drift = (tour.time * 0.48).sin();
+            let drift = (scene_time * 0.48).sin();
             let far = if tour.screen == Screen::Guide {
                 1.3
             } else {
@@ -238,6 +260,11 @@ impl Scene {
                 framing_fov(35., 1.31),
             )
         };
+        mesh::reset_counts();
+        if home.is_some() && self.cached_home == home {
+            return camera;
+        }
+        self.cached_home = home;
         let budget = if self.lite && in_match {
             150528
         } else if self.lite {
@@ -276,16 +303,23 @@ impl Scene {
                 );
             }
         }
-        mesh::begin(camera);
+        let near = if close_up.is_some() {
+            0.75
+        } else if in_match {
+            7.
+        } else {
+            3.
+        };
+        mesh::begin(camera, near);
         if !self.simple {
             let player = tour.game.players[0];
             self.arena.draw(
-                tour.time,
+                scene_time,
                 close_up.map(|_| [0., 0., (player.z - 5.7).min(0.)]),
             );
         }
         if in_match {
-            self.draw_match(tour);
+            self.draw_match(tour, blink);
         } else {
             let show = match tour.screen {
                 Screen::Rival => tour.cpu,
@@ -306,24 +340,34 @@ impl Scene {
                 0.
             };
             let pose = Pose {
-                time: tour.time,
+                time: scene_time,
+                blink,
                 hand: -1.0,
                 celebrate,
                 sad: if result && !won { 1.0 } else { 0. },
                 ..Default::default()
             };
-            self.actors[show].draw(at, -10. + (tour.time * 1.43).sin() * 6., pose);
+            self.actors[show].draw(at, -10. + (scene_time * 1.43).sin() * 6., pose);
         }
         mesh::end();
         unsafe {
             rl::EndTextureMode();
+        }
+        camera
+    }
+
+    pub fn present(&self, width: i32, height: i32) {
+        let texture = self.target.as_ref().unwrap().0.texture;
+        unsafe {
+            rl::ClearBackground(mesh::color(0x36c4f7));
+            rl::rlDisableColorBlend();
             rl::DrawTexturePro(
-                target.texture,
+                texture,
                 rl::Rectangle {
                     x: 0.,
                     y: 0.,
-                    width: target_width as f32,
-                    height: -(target_height as f32),
+                    width: texture.width as f32,
+                    height: -(texture.height as f32),
                 },
                 rl::Rectangle {
                     x: 0.,
@@ -335,8 +379,9 @@ impl Scene {
                 0.,
                 mesh::color(0xffffff),
             );
+            rl::rlDrawRenderBatchActive();
+            rl::rlEnableColorBlend();
         }
-        camera
     }
 }
 

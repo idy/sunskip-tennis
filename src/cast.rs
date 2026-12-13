@@ -5,6 +5,7 @@ use std::f32::consts::TAU;
 #[derive(Default, Clone, Copy)]
 pub struct Pose {
     pub time: f32,
+    pub blink: bool,
     pub run: f32,
     pub charge: f32,
     pub swing: f32,
@@ -984,7 +985,7 @@ impl Actor {
         let mood = if drive > 0.36 { 2.0 } else { cheer - droop };
         let neck = joint([0.0, 0.559 - 0.046 * droop - 0.042 * drive, 0.01]);
         let center = add(neck, rotate([0.0, 0.391, 0.016], blend(spine, nod, 0.56)));
-        self.head.draw(center, nod, mood, pose.time);
+        self.head.draw(center, nod, mood, pose.time, pose.blink);
         let (mut swing_arm, mut wrist, free_arm) = motion.stroke();
         let mut stretch = 1.0;
         if let Some(ball) = contact.filter(|_| lock > 0.0) {

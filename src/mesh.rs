@@ -270,9 +270,13 @@ pub fn counts() -> (i32, i32) {
     COUNTS.get()
 }
 
-pub fn begin(camera: rl::Camera3D) {
+pub fn reset_counts() {
     COUNTS.set((0, 0));
+}
+
+pub fn begin(camera: rl::Camera3D, near: f64) {
     unsafe {
+        rl::rlSetClipPlanes(near, 192.);
         rl::BeginMode3D(camera);
         rl::rlDisableBackfaceCulling();
         rl::rlDisableColorBlend();

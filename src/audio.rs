@@ -134,7 +134,7 @@ impl Audio {
         audio
     }
 
-    pub fn update(&mut self, playing: bool, paused: bool, music: bool, effects: bool) {
+    pub fn update(&mut self, playing: bool, paused: bool, music: bool, effects: bool, delta: f32) {
         if self.effects && !effects {
             for sound in self.sounds.iter().flatten() {
                 unsafe { rl::StopSound(*sound) };
@@ -142,7 +142,7 @@ impl Audio {
             self.duck = 0.0;
         }
         self.effects = effects;
-        let elapsed = unsafe { rl::GetFrameTime() }.clamp(0.001, 0.1);
+        let elapsed = delta.clamp(0.001, 0.1);
         self.duck = (self.duck - elapsed).max(0.0);
         let level = if playing { 0.62 } else { 0.78 };
         let gain = level * (1.0 - 0.68 * (self.duck * 4.0).min(1.0));

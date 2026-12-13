@@ -14,32 +14,34 @@ fn snap(engine: &mut Engine, folder: &Path, name: &str, size: (i32, i32)) {
     let file = folder.join(format!("{name}.png"));
     let output = CString::new(file.to_str().unwrap()).unwrap();
     unsafe {
-        rl::BeginDrawing();
         let camera = engine.scene.render(&engine.tour, width, height);
+        rl::BeginDrawing();
         rl::BeginTextureMode(target.0);
-        let scene = engine.scene.texture();
-        rl::DrawTexturePro(
-            scene,
-            rl::Rectangle {
-                x: 0.,
-                y: 0.,
-                width: scene.width as f32,
-                height: -(scene.height as f32),
-            },
-            rl::Rectangle {
-                x: 0.,
-                y: 0.,
-                width: width as f32,
-                height: height as f32,
-            },
-            rl::Vector2 { x: 0., y: 0. },
-            0.,
-            mesh::color(0xffffff),
-        );
+        engine.scene.present(width, height);
         engine.hud.draw(&engine.tour, camera, width, height);
         rl::EndTextureMode();
         rl::EndDrawing();
         let mut image = rl::LoadImageFromTexture(target.0.texture);
+        if name.starts_with("idle") {
+            assert!(rl::IsImageValid(image));
+            assert_eq!(
+                image.format,
+                rl::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 as i32
+            );
+            let bytes = std::slice::from_raw_parts(
+                image.data.cast::<u8>(),
+                (image.width * image.height * 4) as usize,
+            );
+            let dark_run = bytes
+                .as_chunks::<4>()
+                .0
+                .chunks(image.width as usize)
+                .any(|row| {
+                    row.windows(8)
+                        .any(|span| span.iter().all(|[r, g, b, _]| (*r).max(*g).max(*b) <= 16))
+                });
+            assert!(!dark_run, "unexpected black region in {name}");
+        }
         rl::ImageFlipVertical(&mut image);
         assert!(rl::ExportImage(image, output.as_ptr()));
         rl::UnloadImage(image);
@@ -56,6 +58,9 @@ fn snap(engine: &mut Engine, folder: &Path, name: &str, size: (i32, i32)) {
 
 fn capture(engine: &mut Engine, folder: &Path) {
     std::fs::create_dir_all(folder).unwrap();
+    if std::env::var_os("SUNSKIP_LITE").is_some() {
+        check_home(engine, folder);
+    }
     let standard = (1024, 768);
     engine.tour.time = 1.91;
     for (screen, name) in [
@@ -155,6 +160,24 @@ fn capture(engine: &mut Engine, folder: &Path) {
     }
 }
 
+fn check_home(engine: &mut Engine, folder: &Path) {
+    let size = (640, 480);
+    let mut render = |time: f32, name: &str| {
+        engine.tour.time = time;
+        engine.tour.elapsed = time;
+        snap(engine, folder, name, size);
+        std::fs::read(folder.join(format!("{name}.png"))).unwrap()
+    };
+    let first = render(0.0, "idle");
+    let later = render(2.1, "idle-held");
+    assert!(first == later, "stationary menu changed without input");
+    assert_eq!(mesh::counts(), (0, 0));
+    let blink = render(2.99, "idle-blink");
+    assert!(first != blink, "eye animation did not update");
+    let returned = render(3.2, "idle-restored");
+    assert!(first == returned, "idle scene changed after a blink");
+}
+
 fn pose_checks(engine: &mut Engine, folder: &Path) {
     let tour = &mut engine.tour;
     tour.start();
@@ -207,8 +230,7 @@ pub fn run(engine: &mut Engine) {
             }
             engine.step(1. / 60., Pad::default(), true);
             unsafe {
-                rl::BeginDrawing();
-                engine.paint(rl::GetScreenWidth(), rl::GetScreenHeight());
+                engine.begin_frame(rl::GetScreenWidth(), rl::GetScreenHeight());
             }
             let measured = clock.elapsed().as_secs_f64() * 1000.;
             unsafe {

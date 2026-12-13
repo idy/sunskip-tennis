@@ -11,7 +11,7 @@ mod ui;
 use audio::Audio;
 use gizlet_device_input::{Input, InputConfig};
 use raylib_sys as rl;
-use scene::Scene;
+use scene::{HomeFrame, Scene};
 use tour::{Pad, Record, Screen, Tour};
 use ui::Hud;
 
@@ -87,6 +87,30 @@ fn browser_size() -> (i32, i32) {
     }
 }
 
+#[derive(Default)]
+struct MenuRefresh {
+    last: Option<(HomeFrame, usize, u32)>,
+    retry_flip: bool,
+}
+
+impl MenuRefresh {
+    fn needs_frame(&mut self, tour: &Tour, width: i32, height: i32, hidden: bool) -> bool {
+        if hidden || tour.screen != Screen::Home {
+            *self = Self::default();
+            return true;
+        }
+        let next = (
+            HomeFrame::new(tour, width, height),
+            tour.row,
+            tour.record.encode(),
+        );
+        let changed = self.last.replace(next) != Some(next);
+        let present = changed || self.retry_flip;
+        self.retry_flip = changed;
+        present
+    }
+}
+
 struct Engine {
     input: Input,
     pad: Pad,
@@ -95,6 +119,7 @@ struct Engine {
     hud: Hud,
     audio: Option<Audio>,
     previous: f64,
+    menu_refresh: MenuRefresh,
 }
 
 impl Engine {
@@ -126,9 +151,10 @@ impl Engine {
             pad: Pad::default(),
             tour,
             scene: Scene::new(lite, tool && std::env::var_os("SUNSKIP_NO_ARENA").is_some()),
-            hud: Hud::new(swap),
+            hud: Hud::new(swap, lite),
             audio,
             previous: unsafe { rl::GetTime() },
+            menu_refresh: MenuRefresh::default(),
         }
     }
 
@@ -141,6 +167,7 @@ impl Engine {
                 self.tour.screen == Screen::Pause,
                 !record.quiet,
                 !record.mute,
+                delta,
             );
             for &cue in &self.tour.cues {
                 audio.play(cue);
@@ -160,8 +187,12 @@ impl Engine {
         }
     }
 
-    fn paint(&mut self, width: i32, height: i32) {
+    fn begin_frame(&mut self, width: i32, height: i32) {
         let camera = self.scene.render(&self.tour, width, height);
+        unsafe {
+            rl::BeginDrawing();
+        }
+        self.scene.present(width, height);
         self.hud.draw(&self.tour, camera, width, height);
     }
 
@@ -188,12 +219,28 @@ impl Engine {
                 self.input.stop_rumble();
             }
             if let Some(audio) = &mut self.audio {
-                audio.update(false, true, false, false);
+                audio.update(false, true, false, false, delta);
             }
         }
         unsafe {
-            rl::BeginDrawing();
-            self.paint(rl::GetScreenWidth().max(1), rl::GetScreenHeight().max(1));
+            let width = rl::GetScreenWidth().max(1);
+            let height = rl::GetScreenHeight().max(1);
+            if DEVICE
+                && !self.menu_refresh.needs_frame(
+                    &self.tour,
+                    width,
+                    height,
+                    rl::IsWindowState(rl::ConfigFlags::FLAG_WINDOW_HIDDEN as u32),
+                )
+            {
+                let remaining = 1. / 60. - (rl::GetTime() - now);
+                if remaining > 0. {
+                    rl::WaitTime(remaining);
+                }
+                rl::PollInputEvents();
+                return;
+            }
+            self.begin_frame(width, height);
             rl::EndDrawing();
         }
     }
@@ -246,12 +293,9 @@ fn main() {
         if !WEB && !tools {
             rl::SetTargetFPS(60);
         }
-        let mut batch = Box::new(rl::rlLoadRenderBatch(if DEVICE { 24 } else { 3 }, 4096));
-        rl::rlSetRenderBatchActive(&mut *batch);
         let engine = Box::new(Engine::new(tools));
         #[cfg(target_os = "emscripten")]
         {
-            let _batch = Box::into_raw(batch);
             emscripten_set_main_loop_arg(frame, Box::into_raw(engine).cast(), 0, 0);
         }
         #[cfg(not(target_os = "emscripten"))]
@@ -271,9 +315,69 @@ fn main() {
             }
             engine.input.stop_rumble();
             drop(engine);
-            rl::rlSetRenderBatchActive(std::ptr::null_mut());
-            rl::rlUnloadRenderBatch(*batch);
             rl::CloseWindow();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idle_menu_holds_the_scanout_and_retries_each_changed_frame() {
+        let mut tour = Tour::new(Record::default(), 113);
+        let mut refresh = MenuRefresh::default();
+        let mut frames = Vec::new();
+        for step in 0..360 {
+            tour.update(1. / 60., Pad::default());
+            if refresh.needs_frame(&tour, 640, 480, false) {
+                frames.push(step);
+            }
+        }
+        assert_eq!(frames.len(), 6);
+        for [change, retry] in frames.as_chunks::<2>().0 {
+            assert_eq!(*retry, change + 1);
+        }
+    }
+
+    #[test]
+    fn menu_refreshes_for_controls_scores_resize_and_resume() {
+        let mut tour = Tour::new(Record::default(), 113);
+        let mut refresh = MenuRefresh::default();
+        let settle = |refresh: &mut MenuRefresh, tour: &Tour, width, height| {
+            assert!(refresh.needs_frame(tour, width, height, false));
+            assert!(refresh.needs_frame(tour, width, height, false));
+            assert!(!refresh.needs_frame(tour, width, height, false));
+        };
+        settle(&mut refresh, &tour, 640, 480);
+        for button in [
+            gizlet_device_input::Button::Down,
+            gizlet_device_input::Button::Select,
+        ] {
+            let press = 1 << button as u32;
+            tour.update(
+                1. / 60.,
+                Pad {
+                    held: press,
+                    fresh: press,
+                    ..Default::default()
+                },
+            );
+            settle(&mut refresh, &tour, 640, 480);
+        }
+        tour.hero = 2;
+        settle(&mut refresh, &tour, 640, 480);
+        tour.record.best = 17;
+        settle(&mut refresh, &tour, 640, 480);
+        settle(&mut refresh, &tour, 1024, 768);
+        assert!(refresh.needs_frame(&tour, 1024, 768, true));
+        settle(&mut refresh, &tour, 1024, 768);
+        tour.go(Screen::Match, 0);
+        for _ in 0..120 {
+            assert!(refresh.needs_frame(&tour, 1024, 768, false));
+        }
+        tour.go(Screen::Home, 0);
+        settle(&mut refresh, &tour, 1024, 768);
     }
 }
