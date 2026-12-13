@@ -1,0 +1,17 @@
+[package]
+name = "sunskip-tennis"
+version = "1.0.0"
+edition = "2021"
+publish = false
+license-file = "LICENSE"
+
+[features]
+gizlet-os = ["raylib-sys/nobuild", "gizlet-device-input/evdev"]
+
+[dependencies]
+raylib-sys = "=6.0.0"
+gizlet-device-input = { git = "https://github.com/gizlet/device-input", tag = "v2.0.0", features = ["raylib"] }
+
+[profile.release]
+lto = "thin"
+strip = true

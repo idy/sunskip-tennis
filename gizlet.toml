@@ -1,0 +1,70 @@
+id = "io.gizlet.idy.sunskip-tennis"
+version = "1.0.0"
+name = "Sunskip Tennis"
+kind = "app"
+category = "game"
+platform = "native"
+subcategories = ["sports", "arcade"]
+description = "Play a seaside tennis match as one of four animal aces. Aim a crosscourt slice, chase down a lob and time a perfect return to power up your smash."
+color = "#008D9A"
+license = "Proprietary"
+runtime = 1
+icon = "store/icon.png"
+cover = "store/cover.png"
+screenshots = ["store/rally.png", "store/select.png", "store/smash.png", "store/cup.png"]
+web_play = true
+
+[about]
+en = "store/about.en.md"
+zh-CN = "store/about.zh-CN.md"
+
+[names]
+zh-CN = "闪拍网球"
+
+[descriptions]
+zh-CN = "和四位动物球手相约海岛球场。切球变线、挑高越顶，抓准时机回击，攒满能量打出闪拍扣杀！"
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/sunskip-tennis"
+
+[[packages]]
+target = "wasm32-unknown-emscripten"
+tier = "full"
+entry = "index.html"
+
+[[controls]]
+button = "dpad"
+action = "Move, aim or choose"
+actions = { zh-CN = "移动、瞄准或选择" }
+
+[[controls]]
+button = "a"
+action = "Serve, drive, unleash a smash at full power or confirm"
+actions = { zh-CN = "发球、平击、满能量时扣杀或确认" }
+
+[[controls]]
+button = "b"
+action = "Slice or go back"
+actions = { zh-CN = "削球或返回" }
+
+[[controls]]
+button = "x"
+action = "Lob"
+actions = { zh-CN = "挑高球" }
+
+[[controls]]
+button = "r1"
+action = "Dash"
+actions = { zh-CN = "冲刺" }
+
+[[controls]]
+button = "start"
+action = "Pause or resume"
+actions = { zh-CN = "暂停或继续" }
+
+[[controls]]
+button = "select"
+action = "Change language"
+actions = { zh-CN = "切换语言" }
