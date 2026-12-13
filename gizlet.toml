@@ -1,17 +1,18 @@
 id = "io.gizlet.idy.sunskip-tennis"
 version = "1.0.0"
+hosted = "gizlet.io/idy/sunskip-tennis"
 name = "Sunskip Tennis"
 kind = "app"
 category = "game"
 platform = "native"
 subcategories = ["sports", "arcade"]
-description = "Play a seaside tennis match as one of four animal aces. Aim a crosscourt slice, chase down a lob and time a perfect return to power up your smash."
+description = "Take on a CPU rival in a seaside 3D tennis match as one of four island aces. Aim a crosscourt slice, chase down a lob and time a perfect return to power up your smash."
 color = "#008D9A"
 license = "Proprietary"
 runtime = 1
 icon = "store/icon.png"
 cover = "store/cover.png"
-screenshots = ["store/rally.png", "store/select.png", "store/smash.png", "store/cup.png"]
+screenshots = ["store/rally.png", "store/smash.png", "store/select.png", "store/cup.png", "store/results.png"]
 web_play = true
 
 [about]
@@ -22,7 +23,7 @@ zh-CN = "store/about.zh-CN.md"
 zh-CN = "闪拍网球"
 
 [descriptions]
-zh-CN = "和四位动物球手相约海岛球场。切球变线、挑高越顶，抓准时机回击，攒满能量打出闪拍扣杀！"
+zh-CN = "四位球手任选一位，在海岛球场挑战电脑对手，来一场 3D 网球单打。削球变线、挑高越顶，抓准时机回击，攒满能量打出闪拍扣杀！"
 
 [[packages]]
 target = "aarch64-unknown-linux-gnu"
@@ -55,7 +56,7 @@ action = "Lob"
 actions = { zh-CN = "挑高球" }
 
 [[controls]]
-button = "r1"
+button = "r"
 action = "Dash"
 actions = { zh-CN = "冲刺" }
 

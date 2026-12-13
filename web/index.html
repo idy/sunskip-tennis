@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sunskip Tennis · 闪拍网球 · Gizlet</title>
+<meta name="theme-color" content="#008D9A">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./handheld.css">
+<main class="handheld">
+  <section class="bezel" aria-label="Game screen">
+    <div class="screen"><canvas id="canvas" width="1024" height="576" tabindex="0" aria-label="Sunskip Tennis · 闪拍网球"></canvas><p id="status" role="status">Loading Sunskip Tennis…</p></div>
+  </section>
+  <div class="emblem" aria-hidden="true">
+    <svg viewBox="0 0 110 52" width="110" height="52" fill="none">
+      <path d="M6 34h26m-14-9h11m-7 18h18" stroke="#007887" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="55" cy="25" r="21" fill="#E6F950"/>
+      <path d="M36 17c13-6 26 4 25 14-.7 9 8 11 11 7M41 41c6-8 4-17-7-14M51 4c13 2 20 11 24 24" stroke="white" stroke-width="3"/>
+      <circle cx="55" cy="25" r="21" stroke="#005768" stroke-width="3"/>
+      <path d="M86 6v14m-7-7h14m3 12v8m-4-4h8" stroke="#FF7251" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <strong>Sunskip</strong><span>TENNIS</span>
+  </div>
+  <div class="grip left" role="group" aria-label="Left game controls">
+    <button class="shoulder" data-button="l">L</button>
+    <div class="pad">
+      <button data-button="up" aria-label="Up">▲</button><button data-button="left" aria-label="Left">◀</button>
+      <button data-button="right" aria-label="Right">▶</button><button data-button="down" aria-label="Down">▼</button>
+    </div>
+    <button class="system" data-button="select">SELECT</button>
+  </div>
+  <div class="grip right" role="group" aria-label="Right game controls">
+    <button class="shoulder" data-button="r">R</button>
+    <div class="face">
+      <button data-button="x">X</button><button data-button="y">Y</button><button data-button="a">A</button><button data-button="b">B</button>
+    </div>
+    <button class="system" data-button="start">START</button>
+  </div>
+  <button id="key-labels" type="button" aria-pressed="false"><span aria-hidden="true">⌨</span> <span id="key-labels-title">Key labels</span></button>
+</main>
+<script type="importmap">{ "imports": { "gizlet-input": "/sdk/input/1.js" } }</script>
+<script type="module" src="./handheld.js"></script>
+<noscript>Sunskip Tennis needs JavaScript and WebAssembly.</noscript>
+</html>

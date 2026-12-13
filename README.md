@@ -18,3 +18,22 @@ Use Rust 1.88+ with Cargo, Clang, CMake, pkg-config, Python 3.11+ (`PYTHON` over
 Use the D-pad or left stick to move and aim. A serves and drives, B slices, X lobs and R1 dashes. Start pauses. Select switches between English and Simplified Chinese. A confirms and B goes back. Default keyboard equivalents are arrows/WASD, Enter/Space/K, J/Backspace, I, E, P and O respectively.
 
 See [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md) for rights and credits.
+
+## Reproduce a rally
+
+Run the following from the project root. The native capture and benchmark tools use a fixed seed and synthetic controller inputs. The capture mode uses the game renderer at 640×480, 1024×768 and 1280×720. It skips save writes and defaults to silent operation.
+
+```sh
+GIZLET_LANG=zh-CN SUNSKIP_CAPTURE=target/captures SUNSKIP_POSES=1 ./scripts/dev.sh run --release
+SUNSKIP_LITE=1 SUNSKIP_AUDIO=1 SUNSKIP_BENCH=2400 target/release/sunskip-tennis
+```
+
+The handheld profile draws 3D into 448×336 during rallies on a 4:3 screen and uses 640×480 for menus. The HUD uses the output resolution. Geometry is uploaded once and animated with transforms. The capture and benchmark runs check a budget of 35 indexed mesh draws and 22,000 3D triangles. These counts exclude HUD and compositor commands. Frame timing includes presentation and is specific to the machine running the test.
+
+For browser tests, install Node.js, run `npm ci --prefix web` and `web/node_modules/.bin/playwright install chromium`, then run `./scripts/dev.sh test-web` after packaging. This plays through Quick Play standalone and in a sandboxed player using the Gizlet guest SDK. Use `./scripts/dev.sh test-web --serve` for interactive testing.
+
+## Controls and progress
+
+Hold a shot button to charge, steer the shot, then release just before contact for a perfect return. A full meter turns the next drive into a Sun Smash. Slice and lob preserve a full meter. Turning off camera effects also disables vibration. The game stores language, preferences, cups and the longest rally in `GIZLET_SAVE_DIR/career.v1` or the player's storage on the web.
+
+[Store page](https://gizlet.io/idy/sunskip-tennis) · [Web player](https://gizlet.io/play/gizlet.io/idy/sunskip-tennis)
