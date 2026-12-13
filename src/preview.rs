@@ -22,6 +22,7 @@ fn snap(engine: &mut Engine, folder: &Path, name: &str, size: (i32, i32)) {
         rl::EndTextureMode();
         rl::EndDrawing();
         let mut image = rl::LoadImageFromTexture(target.0.texture);
+        rl::ImageFlipVertical(&mut image);
         if name.starts_with("idle") {
             assert!(rl::IsImageValid(image));
             assert_eq!(
@@ -32,17 +33,9 @@ fn snap(engine: &mut Engine, folder: &Path, name: &str, size: (i32, i32)) {
                 image.data.cast::<u8>(),
                 (image.width * image.height * 4) as usize,
             );
-            let dark_run = bytes
-                .as_chunks::<4>()
-                .0
-                .chunks(image.width as usize)
-                .any(|row| {
-                    row.windows(8)
-                        .any(|span| span.iter().all(|[r, g, b, _]| (*r).max(*g).max(*b) <= 16))
-                });
-            assert!(!dark_run, "unexpected black region in {name}");
+            let pixels = bytes.as_chunks::<4>().0;
+            assert_skirt_visible(pixels, name);
         }
-        rl::ImageFlipVertical(&mut image);
         assert!(rl::ExportImage(image, output.as_ptr()));
         rl::UnloadImage(image);
         println!(
@@ -160,22 +153,37 @@ fn capture(engine: &mut Engine, folder: &Path) {
     }
 }
 
+fn assert_skirt_visible(pixels: &[[u8; 4]], name: &str) {
+    let patch = pixels
+        .as_chunks::<640>()
+        .0
+        .iter()
+        .skip(283)
+        .take(17)
+        .flat_map(|row| &row[457..507]);
+    let mut navy = 0;
+    let mut white = 0;
+    for &[red, green, blue, _] in patch {
+        if red < 52 && green < 116 && blue > 61 {
+            navy += 1;
+        }
+        if red > 180 && green > 180 && blue > 180 {
+            white += 1;
+        }
+    }
+    assert!(
+        navy < 45 && white > 550,
+        "Rin's white skirt lost occlusion in {name}: {navy} navy and {white} white pixels"
+    );
+}
+
 fn check_home(engine: &mut Engine, folder: &Path) {
-    let size = (640, 480);
-    let mut render = |time: f32, name: &str| {
+    for frame in 0..24 {
+        let time = frame as f32 * 0.25;
         engine.tour.time = time;
         engine.tour.elapsed = time;
-        snap(engine, folder, name, size);
-        std::fs::read(folder.join(format!("{name}.png"))).unwrap()
-    };
-    let first = render(0.0, "idle");
-    let later = render(2.1, "idle-held");
-    assert!(first == later, "stationary menu changed without input");
-    assert_eq!(mesh::counts(), (0, 0));
-    let blink = render(2.99, "idle-blink");
-    assert!(first != blink, "eye animation did not update");
-    let returned = render(3.2, "idle-restored");
-    assert!(first == returned, "idle scene changed after a blink");
+        snap(engine, folder, &format!("idle-{frame:02}"), (640, 480));
+    }
 }
 
 fn pose_checks(engine: &mut Engine, folder: &Path) {

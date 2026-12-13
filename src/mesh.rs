@@ -263,6 +263,7 @@ pub struct Model {
 }
 
 thread_local! {
+    static MVP_LOCATION: Cell<i32> = const {Cell::new(-1)};
     static COUNTS: Cell<(i32,i32)> = const {Cell::new((0,0))};
 }
 
@@ -270,26 +271,75 @@ pub fn counts() -> (i32, i32) {
     COUNTS.get()
 }
 
-pub fn reset_counts() {
-    COUNTS.set((0, 0));
+pub struct MeshShader {
+    program: u32,
+    mvp: i32,
+    diffuse: i32,
 }
 
-pub fn begin(camera: rl::Camera3D, near: f64) {
-    unsafe {
-        rl::rlSetClipPlanes(near, 192.);
-        rl::BeginMode3D(camera);
-        rl::rlDisableBackfaceCulling();
-        rl::rlDisableColorBlend();
-        rl::rlEnableShader(rl::rlGetShaderIdDefault());
-        rl::rlActiveTextureSlot(0);
-        rl::rlEnableTexture(rl::rlGetTextureIdDefault());
-        let white = [1.0f32; 4];
-        rl::rlSetUniform(
-            *rl::rlGetShaderLocsDefault().add(12),
-            white.as_ptr().cast(),
-            rl::rlShaderUniformDataType::RL_SHADER_UNIFORM_VEC4 as i32,
-            1,
-        );
+impl MeshShader {
+    pub fn new() -> Self {
+        use rl::rlGlVersion::*;
+        unsafe {
+            let api = rl::rlGetVersion();
+            let version = if api == RL_OPENGL_ES_30 as i32 {
+                "300 es"
+            } else if api == RL_OPENGL_ES_20 as i32 {
+                "100"
+            } else {
+                "330"
+            };
+            let vertex = std::ffi::CString::new(format!(
+                "#version {version}\n{}",
+                include_str!("project.vert")
+            ))
+            .unwrap();
+            let id = rl::rlLoadShaderProgram(vertex.as_ptr(), ptr::null());
+            let program = if id == 0 || id == rl::rlGetShaderIdDefault() {
+                eprintln!("Using fallback projection shader");
+                rl::rlGetShaderIdDefault()
+            } else {
+                id
+            };
+            let mvp = rl::rlGetLocationUniform(program, c"mvp".as_ptr());
+            let diffuse = rl::rlGetLocationUniform(program, c"colDiffuse".as_ptr());
+            Self {
+                program,
+                mvp,
+                diffuse,
+            }
+        }
+    }
+
+    pub fn begin(&self, camera: rl::Camera3D, near: f64) {
+        COUNTS.set((0, 0));
+        MVP_LOCATION.set(self.mvp);
+        unsafe {
+            rl::rlSetClipPlanes(near, 192.);
+            rl::BeginMode3D(camera);
+            rl::rlDisableBackfaceCulling();
+            rl::rlDisableColorBlend();
+            rl::rlEnableShader(self.program);
+            rl::rlActiveTextureSlot(0);
+            rl::rlEnableTexture(rl::rlGetTextureIdDefault());
+            let white = [1.0f32; 4];
+            rl::rlSetUniform(
+                self.diffuse,
+                white.as_ptr().cast(),
+                rl::rlShaderUniformDataType::RL_SHADER_UNIFORM_VEC4 as i32,
+                1,
+            );
+        }
+    }
+}
+
+impl Drop for MeshShader {
+    fn drop(&mut self) {
+        unsafe {
+            if self.program != rl::rlGetShaderIdDefault() {
+                rl::rlUnloadShaderProgram(self.program);
+            }
+        }
     }
 }
 
@@ -349,7 +399,7 @@ impl Model {
         unsafe {
             let view = rl::MatrixMultiply(model, rl::rlGetMatrixModelview());
             let mvp = rl::MatrixMultiply(view, rl::rlGetMatrixProjection());
-            rl::rlSetUniformMatrix(*rl::rlGetShaderLocsDefault().add(6), mvp);
+            rl::rlSetUniformMatrix(MVP_LOCATION.get(), mvp);
             if !rl::rlEnableVertexArray(self.array) {
                 self.bind_attributes();
             }

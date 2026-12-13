@@ -477,14 +477,14 @@ impl Head {
         }
     }
 
-    pub fn draw(&self, center: V, rotation: V, mood: f32, time: f32, blink: bool) {
+    pub fn draw(&self, center: V, rotation: V, mood: f32, time: f32) {
         let choice = if mood > 1.3 {
             4
         } else if mood > 0.33 {
             2
         } else if mood < -0.3 {
             3
-        } else if blink {
+        } else if time.rem_euclid(3.69) < 0.116 {
             1
         } else {
             0

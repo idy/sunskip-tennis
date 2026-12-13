@@ -143,6 +143,63 @@ async function checkResize(page, game, inPlayer, width, height) {
   }, { inPlayer, width, height }, { timeout: 15_000 });
 }
 
+async function checkHandheldShader(browser) {
+  const page = await browser.newPage();
+  try {
+    const vertex = await readFile("src/project.vert", "utf8");
+    const pixel = await page.evaluate(source => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 4;
+      const gl = canvas.getContext("webgl2", { depth: true, antialias: false });
+      const program = gl.createProgram();
+      function attach(kind, code) {
+        const shader = gl.createShader(kind);
+        gl.shaderSource(shader, "#version 300 es\n" + code);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program, shader);
+      }
+      attach(gl.VERTEX_SHADER, source);
+      attach(gl.FRAGMENT_SHADER, `
+        precision mediump float;
+        in vec2 fragTexCoord;
+        in vec4 fragColor;
+        uniform sampler2D texture0;
+        uniform vec4 colDiffuse;
+        out vec4 finalColor;
+        void main() { finalColor = texture(texture0, fragTexCoord) * colDiffuse * fragColor; }`);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4).fill(255));
+      gl.uniform4f(gl.getUniformLocation(program, "colDiffuse"), 1, 1, 1, 1);
+      gl.uniformMatrix4fv(gl.getUniformLocation(program, "mvp"), false,
+        [1,0,0,0, 0,1,0,0, 0,0,-1.000025,-1, 0,0,-0.10000125,0]);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const position = gl.getAttribLocation(program, "vertexPosition");
+      const color = gl.getAttribLocation(program, "vertexColor");
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 0, 0);
+      for (const [depth, brightness] of [[-5.4, 1], [-5.5, 0]]) {
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-8,-8,depth, 18,-8,depth, -8,18,depth]), gl.STATIC_DRAW);
+        gl.vertexAttrib4f(color, brightness, brightness, 1, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      const data = new Uint8Array(4);
+      gl.readPixels(2, 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      return Array.from(data);
+    }, vertex);
+    assert.deepEqual(pixel, [255, 255, 255, 255], "The front fabric should occlude the darker inner layer");
+    console.log("GLSL ES 3.00 shader passed the depth overlap check");
+  } finally {
+    await page.close();
+  }
+}
+
 async function play(browser, inPlayer) {
   const mode = inPlayer ? "Player" : "Standalone";
   const page = await browser.newPage({
@@ -151,7 +208,7 @@ async function play(browser, inPlayer) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.stack ?? error.message));
   page.on("console", message => {
-    if (message.type() === "error" || /WARNING: FILEIO:.*Failed/.test(message.text())) errors.push(message.text());
+    if (message.type() === "error" || /WARNING: FILEIO:.*Failed|Using fallback projection shader/.test(message.text())) errors.push(message.text());
   });
   page.on("response", response => {
     if (!response.ok()) errors.push(`${response.url()} returned ${response.status()}`);
@@ -295,6 +352,7 @@ if (process.argv[3] === "--serve") {
   let browser;
   try {
     browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+    await checkHandheldShader(browser);
     await play(browser, false);
     await play(browser, true);
   } finally {

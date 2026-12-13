@@ -42,7 +42,7 @@ SUNSKIP_LITE=1 SUNSKIP_AUDIO=1 SUNSKIP_BENCH=2400 target/release/sunskip-tennis
 
 The handheld profile draws 3D into 448×336 during rallies on a 4:3 screen and uses 640×480 for menus. The HUD uses the output resolution. Geometry is uploaded once and animated with transforms. The capture and benchmark runs check a budget of 35 indexed mesh draws and 22,000 3D triangles. These counts exclude HUD and compositor commands. Frame timing includes presentation and is specific to the machine running the test.
 
-On Gizlet OS the home menu retains its last complete frame between changes. A change gets two presentation attempts because the DRM backend can skip a flip while the previous one is pending. Input, system events and audio continue to update. The desktop command `SUNSKIP_LITE=1 SUNSKIP_CAPTURE=target/lite ./scripts/dev.sh run --release` checks that a 640×480 idle frame stays identical before and after the player's blink. The actual DRM scanout still needs a physical device.
+The 3D vertex shader in `src/project.vert` keeps positions and the projection matrix at high precision on OpenGL ES. Each camera uses its own near plane so that the depth buffer can separate overlapping surfaces. Run `SUNSKIP_LITE=1 SUNSKIP_CAPTURE=target/lite ./scripts/dev.sh run --release` to check 24 poses of the animated home menu at 640×480. The check samples the center of Rin’s white skirt for dark blue pixels from the underlying shorts.
 
 For browser tests, install Node.js, run `npm ci --prefix web` and `web/node_modules/.bin/playwright install chromium`, then run `./scripts/dev.sh test-web` after packaging. This plays through Quick Play standalone and in a sandboxed player using the Gizlet guest SDK. Use `./scripts/dev.sh test-web --serve` for interactive testing.
 

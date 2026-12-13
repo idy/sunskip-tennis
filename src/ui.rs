@@ -44,7 +44,6 @@ pub struct Hud {
     width: f32,
     height: f32,
     swap: bool,
-    lite: bool,
 }
 
 impl Drop for Hud {
@@ -56,7 +55,7 @@ impl Drop for Hud {
 }
 
 impl Hud {
-    pub fn new(swap: bool, lite: bool) -> Self {
+    pub fn new(swap: bool) -> Self {
         let path = std::env::var_os("GIZLET_FONT_DIR")
             .map(PathBuf::from)
             .map(|path| path.join("GizletSans-Bold.ttf"))
@@ -89,7 +88,6 @@ impl Hud {
             width: 640.,
             height: 480.,
             swap,
-            lite,
         }
     }
 
@@ -264,11 +262,7 @@ impl Hud {
 
     fn home(&self, tour: &Tour) {
         let tr = |en, cn| tour.text(en, cn);
-        let bob = if self.lite {
-            0.
-        } else {
-            (tour.time * 2.3).sin() * 2.
-        };
+        let bob = (tour.time * 2.3).sin() * 2.;
         self.bar(17., 32. + bob, 172., 22., color(NAVY));
         self.text("SUNSKIP   /   01", 102., 42. + bob, 17., MINT);
         self.bar(-20., 95. + bob, 333., 29., color(0xff6b3b));
