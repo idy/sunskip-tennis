@@ -15,7 +15,13 @@ Use Rust 1.88+ with Cargo, Clang, CMake, pkg-config, Python 3.11+ (`PYTHON` over
 - `./scripts/dev.sh test` checks game logic without a display.
 - `./scripts/dev.sh package aarch64-unknown-linux-gnu wasm32-unknown-emscripten` builds both Store artifacts under `dist/`.
 
-`src/main.rs` runs the game. `gizlet.toml` describes the Store listing and packages. Use gizlet/skill's hosted publishing script on the local computer to publish a checked build and explicitly promote that build to stable. Git pushes only preserve source.
+`src/main.rs` runs the game. `gizlet.toml` describes the Store listing and packages.
+
+## GitHub Actions and Store releases
+
+[Gizlet CI and hosted builds](https://github.com/idy/sunskip-tennis/actions/workflows/hosted-ci.yml) builds the ARM64 handheld and WebAssembly packages and runs the Rust and browser tests. Pull requests and manual runs produce artifacts for inspection. Pushes to `main` also send the tested packages to `gizlet.io/idy/sunskip-tennis` through the shared Gizlet hosted build workflow. GitHub supplies a short-lived OIDC identity to the upload job. The Store binds this repository to the existing game through the [publish console](https://gizlet.io/publish).
+
+The Store numbers each development build using the base version in `gizlet.toml`. After verifying that a ready build came from the intended commit, the publisher can promote that specific build to stable in the console or with `gizlet-publish.py stable --build N` from [gizlet/skill](https://github.com/gizlet/skill). A tag alone does not change the stable channel for this hosted game.
 
 ## Play
 
