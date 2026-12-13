@@ -3,7 +3,7 @@ name = "sunskip-tennis"
 version = "1.0.0"
 edition = "2021"
 publish = false
-license-file = "LICENSE"
+license = "MIT"
 
 [features]
 gizlet-os = ["raylib-sys/nobuild", "gizlet-device-input/evdev"]

@@ -20,3 +20,5 @@
 ## 制作
 
 由 idy 制作。四位球手、球场、配乐与音效均为《闪拍网球》原创，使用 Rust、raylib、Gizlet 设备输入和 Gizlet Sans。商店封面与图标由 AI 辅助创作。
+
+[游戏代码](https://github.com/idy/sunskip-tennis)采用 MIT 许可证开源。原创美术、音乐和音效保留全部权利。

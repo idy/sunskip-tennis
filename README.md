@@ -1,5 +1,9 @@
 # Sunskip Tennis · 闪拍网球
 
+[Play online](https://gizlet.io/play/gizlet.io/idy/sunskip-tennis) · [Gizlet Store](https://gizlet.io/idy/sunskip-tennis) · [MIT source code](LICENSE) · [Art and audio rights](ASSETS.md)
+
+![Rin returns a shot on the island court](store/smash.png)
+
 An offline 3D arcade tennis game for Gizlet OS. Play a short singles match against the CPU or take a favorite through three rounds of the island cup. Four original athletes, assisted footwork, timed shots and a charged smash make it approachable on a D-pad. A round takes a few minutes. The first release ships for handhelds and in the Gizlet web player. It has no online multiplayer.
 
 ## Build
@@ -17,7 +21,9 @@ Use Rust 1.88+ with Cargo, Clang, CMake, pkg-config, Python 3.11+ (`PYTHON` over
 
 Use the D-pad or left stick to move and aim. A serves and drives, B slices, X lobs and R1 dashes. Start pauses. Select switches between English and Simplified Chinese. A confirms and B goes back. Default keyboard equivalents are arrows/WASD, Enter/Space/K, J/Backspace, I, E, P and O respectively.
 
-See [LICENSE](LICENSE) and [ASSETS.md](ASSETS.md) for rights and credits.
+## License
+
+The source code, including the asset generation scripts, is available under the [MIT License](LICENSE). The original game artwork, character designs, music and sound effects remain under copyright with all rights reserved. See [ASSETS.md](ASSETS.md) for asset permissions and third-party credits.
 
 ## Reproduce a rally
 
@@ -35,5 +41,3 @@ For browser tests, install Node.js, run `npm ci --prefix web` and `web/node_modu
 ## Controls and progress
 
 Hold a shot button to charge, steer the shot, then release just before contact for a perfect return. A full meter turns the next drive into a Sun Smash. Slice and lob preserve a full meter. Turning off camera effects also disables vibration. The game stores language, preferences, cups and the longest rally in `GIZLET_SAVE_DIR/career.v1` or the player's storage on the web.
-
-[Store page](https://gizlet.io/idy/sunskip-tennis) · [Web player](https://gizlet.io/play/gizlet.io/idy/sunskip-tennis)

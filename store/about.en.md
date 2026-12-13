@@ -20,3 +20,5 @@ Your best rally, cup wins and settings are saved. Press **Select** to switch bet
 ## Credits
 
 Created by idy with original players, court, music and sound design. Built with Rust, raylib, Gizlet device input and Gizlet Sans. The Store cover and icon use AI-assisted illustration.
+
+The [source code](https://github.com/idy/sunskip-tennis) is available under MIT. All rights to original game artwork, music and sound effects are reserved.
