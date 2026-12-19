@@ -1,6 +1,9 @@
 """Render the Sunskip Tennis score and cue bank with NumPy, SciPy and FFmpeg.
 
-Run python3 scripts/compose.py with FFMPEG pointing to a libvorbis build.
+Run python3 scripts/compose.py to render the synthesized cues that v2 ships
+(menu, racket, dash, point and result sounds). The v2 soundtrack, Foley and
+voices are separate mastered files; see ASSETS.md. Pass --v1-extras to also
+render the retired v1 themes (needs FFMPEG with libvorbis) and crowd cheers.
 Each melody cell is a sixteenth note. A dash holds the note and a dot rests.
 """
 
@@ -646,9 +649,12 @@ def stings():
 
 
 if __name__ == "__main__":
+    import sys
+
     OUTPUT.mkdir(exist_ok=True, parents=True)
-    music()
     actions()
     menus()
-    cheers()
     stings()
+    if "--v1-extras" in sys.argv:
+        music()
+        cheers()
