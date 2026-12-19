@@ -1,18 +1,18 @@
 id = "io.gizlet.idy.sunskip-tennis"
-version = "1.1.0"
+version = "2.0.0"
 hosted = "gizlet.io/idy/sunskip-tennis"
 name = "Sunskip Tennis"
 kind = "app"
 category = "game"
 platform = "native"
 subcategories = ["sports", "arcade"]
-description = "Take on a CPU rival in a seaside 3D tennis match as one of four island aces. Aim a crosscourt slice, chase down a lob and time a perfect return to power up your smash."
+description = "Arcade 3D tennis with eight island aces, four courts and signature Super shots. Counter topspin with slice, slow time with Flash Focus, win four cups, or play 1v1 and 2v2 with up to four players over your local network."
 color = "#008D9A"
 license = "MIT AND LicenseRef-Sunskip-Assets"
 runtime = 1
 icon = "store/icon.png"
 cover = "store/cover.png"
-screenshots = ["store/rally.png", "store/smash.png", "store/select.png", "store/cup.png", "store/results.png"]
+screenshots = ["store/rally.png", "store/smash.png", "store/doubles.png", "store/select.png", "store/cup.png", "store/clay.png", "store/arcade.png", "store/results.png"]
 web_play = true
 
 [about]
@@ -23,7 +23,7 @@ zh-CN = "store/about.zh-CN.md"
 zh-CN = "闪拍网球"
 
 [descriptions]
-zh-CN = "四位球手任选一位，在海岛球场挑战电脑对手，来一场 3D 网球单打。削球变线、挑高越顶，抓准时机回击，攒满能量打出闪拍扣杀！"
+zh-CN = "八位海岛球手、四座主题球场与角色专属必杀的街机 3D 网球。用削球克制上旋、按 L1 闪念时缓，挑战四大杯赛，或在局域网里最多四人 1v1、2v2 对战。"
 
 [[packages]]
 target = "aarch64-unknown-linux-gnu"
@@ -37,13 +37,13 @@ entry = "index.html"
 
 [[controls]]
 button = "dpad"
-action = "Move, aim or choose"
-actions = { zh-CN = "移动、瞄准或选择" }
+action = "Move, aim or choose (Down + X for a drop shot)"
+actions = { zh-CN = "移动、瞄准或选择（↓ + X 放网前小球）" }
 
 [[controls]]
 button = "a"
-action = "Serve, drive, unleash a smash at full power or confirm"
-actions = { zh-CN = "发球、平击、满能量时扣杀或确认" }
+action = "Serve, topspin drive (hold to charge) or confirm"
+actions = { zh-CN = "发球、上旋抽球（按住蓄力）或确认" }
 
 [[controls]]
 button = "b"
@@ -51,14 +51,24 @@ action = "Slice or go back"
 actions = { zh-CN = "削球或返回" }
 
 [[controls]]
+button = "y"
+action = "Flat shot"
+actions = { zh-CN = "平击" }
+
+[[controls]]
 button = "x"
 action = "Lob"
 actions = { zh-CN = "挑高球" }
 
 [[controls]]
+button = "l"
+action = "Hold for slow motion; tap at full meter for a Super shot"
+actions = { zh-CN = "按住闪念时缓；能量满时发动角色必杀" }
+
+[[controls]]
 button = "r"
-action = "Dash"
-actions = { zh-CN = "冲刺" }
+action = "Dash or dive for a distant ball"
+actions = { zh-CN = "冲刺或飞身扑救" }
 
 [[controls]]
 button = "start"
